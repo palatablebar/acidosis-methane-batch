@@ -1,0 +1,15 @@
+{
+  "shard_count": 4,
+  "decimal_precision": 32,
+  "min_scale_floor": "1e-12",
+  "base_learning_rate": "0.08",
+  "decay_rate": "0.92",
+  "l2_weight_decay": "0.005",
+  "gradient_clip_norm": "2.5",
+  "vfa_quarantine_threshold": 0.55,
+  "robust_outlier_z": 3.5,
+  "drift_alert_delta": 0.12,
+  "sentinel_values": [-999.0, -9999.0, 99999.0],
+  "default_host": "127.0.0.1",
+  "default_port": 8000
+}

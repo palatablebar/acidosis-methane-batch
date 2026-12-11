@@ -1,0 +1,10 @@
+services:
+  app:
+    build: .
+    ports:
+      - "18586:8000"
+    environment:
+      PYTHONPATH: /app/src
+      PYTHONUNBUFFERED: "1"
+      DIGESTER_DB_PATH: /tmp/digester_ledger.db
+    restart: unless-stopped

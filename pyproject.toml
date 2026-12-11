@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "digester-methane-batch"
+version = "0.1.0"
+description = "Batch-invariant anaerobic digester slurry feature reduction, methane yield regression, and rollback-consistent checkpoint ledger."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = []
+
+[project.scripts]
+digester-methane-batch = "digester_methane_batch.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
