@@ -9,6 +9,8 @@
   "vfa_quarantine_threshold": 0.55,
   "robust_outlier_z": 3.5,
   "drift_alert_delta": 0.12,
+  "acid_quarantine_routing": true,
+  "min_formal_samples": 1,
   "sentinel_values": [-999.0, -9999.0, 99999.0],
   "default_host": "127.0.0.1",
   "default_port": 8000

@@ -27,6 +27,11 @@
 - Execution across `single`, `micro`, `full`, `shuffled`, `sharded`, and `padded` modes must yield identical `feature_checksum`, `reduction_digest`, `weights_digest`, and `prediction_checksum`.
 - Late-tank retraction deltas must yield the identical `reduction_digest` as recomputing the reduction on the dataset excluding the retracted tank.
 
+### 2.3 Acidosis Routing, Rollback Generation Alignment, and Window Settlement
+- `POST /api/v1/digesters/commit` (and `DigesterMethanePipeline.commit_batch`) must evaluate the acidosis gate before the formal weight step: tanks in the verdict `quarantined_tanks` are excluded from the formal calibration fit and gradient update, while remaining in the complete audit envelope consumed by the drift gate, ledger `reduction_digest`, and the retraction channel. The routed formal `weights_digest` must equal a direct settlement over the same records with the quarantined tanks removed. The response carries `settlement_routing.mode` in `nominal | quarantined_continue | thin_sample_hold | all_quarantined_hold | routing_disabled`; hold modes freeze weights and still advance the ledger generation fence.
+- The prospective generation used to label norm/step/drift state must equal the ledger's `MAX(generation)+1` allocation (`DigesterCkptDbService.next_generation()`), including after a rollback whose later rows are retained as `rolled_back`; a commit following rollback must not trip the generation fence.
+- `settle_batch_window` must fit one global calibration over the merged window and commit one canonical step regardless of the input partition count, yielding identical feature/reduction/weights/prediction digests to a direct `commit_batch` over the union under constant operating conditions (including large constant temperature offsets and constant C/N columns).
+
 ## 3. SQLite WAL Ledger Schema
 
 - `digester_meta(meta_key PRIMARY KEY, meta_val)` tracks `head_generation` and monotonic `active_epoch`.
@@ -51,7 +56,13 @@
 - `python3 -m digester_methane_batch demo [--db-path PATH] [--count N] [--seed S]`
 - `python3 -m digester_methane_batch bench [--items N] [--batches B]`
 - `python3 -m digester_methane_batch fault-replay`
+- `python3 -m digester_methane_batch adjudicate [--seed S] [--items N] [--batches B] [--latency-cap-ms F] [--memory-cap-mib F] [--out PATH] [--markdown-out PATH]`
 - `python3 -m digester_methane_batch serve [--host HOST] [--port PORT] [--db-path PATH]`
+
+`adjudicate` runs the six-check incident ruling (acid routing, tiered sample
+policy, batch/direct equivalence under offset/constant-CN, rollback
+reconciliation, parity/fault replay, and full-load caps) and exits non-zero
+when any check fails; its JSON report is the machine-readable evidence artifact.
 
 ## 6. Deferred Phase-2 Capabilities
 

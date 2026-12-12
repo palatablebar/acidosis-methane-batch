@@ -8,7 +8,7 @@ import math
 import random
 import time
 import tracemalloc
-from typing import Sequence
+from typing import Any, Sequence
 
 from digester_methane_batch.acidosis_drift_gate import AcidosisDriftGateService, AcidosisFenceError, compute_max_shifted_weights
 from digester_methane_batch.biogas_yield_norm import BiogasYieldNormService
@@ -17,7 +17,14 @@ from digester_methane_batch.methanogen_step import GenerationFenceError, Methano
 from digester_methane_batch.slurry_feed_slice import SlurryFeedRecord, SlurryFeedSliceService, SlurrySlicePolicy
 from digester_methane_batch.tank_shard_reduce import TankShardReduceService
 
-from .contracts import BenchmarkReport, FaultReplayCheck, FaultReplayReport, ModeParityOutcome, SixModeParityReport
+from .contracts import (
+    BatchSettlementParityReport,
+    BenchmarkReport,
+    FaultReplayCheck,
+    FaultReplayReport,
+    ModeParityOutcome,
+    SixModeParityReport,
+)
 
 
 def build_synthetic_digester_feed(
@@ -119,7 +126,106 @@ class MethaneParityKitService:
         )
         return SixModeParityReport(all_equal=not mismatches, reference_mode=ref.mode, modes=outcomes, mismatches=mismatches)
 
-    def _check_ledger_and_rollback(self, base_feed: Sequence[SlurryFeedRecord], reducer: TankShardReduceService) -> FaultReplayCheck:
+    def _canonical_window_settlement(
+        self,
+        valid_records: Sequence[SlurryFeedRecord],
+        partitions: Sequence[Sequence[SlurryFeedRecord]] | None,
+    ) -> tuple[tuple[str, str, str, str], tuple[dict[str, str], ...]]:
+        """Run one global-calibration, one-step settlement, optionally partitioned.
+
+        When ``partitions`` is None the whole window is settled directly. When
+        partitions are supplied they only chunk reduction/staging: the calibration
+        is still fitted once over the entire canonical window and exactly one
+        optimizer step is committed, which is the required batch/direct equivalence
+        for constant operating conditions.
+        """
+        norm_svc = BiogasYieldNormService()
+        reducer = TankShardReduceService()
+        step_svc = MethanogenStepService()
+
+        norm_out = norm_svc.fit_and_transform(valid_records, generation=1, epoch=1)
+        norm_by_key = {rec.key: rec for rec in norm_out.records}
+
+        accounts: list[dict[str, str]] = []
+        if partitions is None:
+            envelope = reducer.reduce_records(norm_out.records)
+            step_svc.stage_micro_batch(norm_out.records, generation=0, epoch=1)
+        else:
+            norm_partitions: list[tuple[Any, ...]] = []
+            for idx, part in enumerate(partitions):
+                norm_part = tuple(norm_by_key[r.canonical_key] for r in part)
+                norm_partitions.append(norm_part)
+                part_env = reducer.reduce_records(norm_part)
+                accounts.append(
+                    {
+                        "part_index": str(idx),
+                        "record_count": str(len(norm_part)),
+                        "reduction_digest": part_env.reduction_digest,
+                    }
+                )
+            envelope = reducer.reduce_sharded_batches(norm_partitions)
+            for norm_part in norm_partitions:
+                step_svc.stage_micro_batch(norm_part, generation=0, epoch=1)
+
+        receipt = step_svc.commit_staged_step(expected_generation=0, target_generation=1, epoch=1)
+        prediction_checksum = _hash_dict(step_svc.predict_batch(norm_out.records))
+        digests = (
+            norm_out.feature_checksum,
+            envelope.reduction_digest,
+            receipt.weights.weights_digest,
+            prediction_checksum,
+        )
+        return digests, tuple(accounts)
+
+    def verify_batch_settlement_equivalence(
+        self,
+        records: Sequence[SlurryFeedRecord] | None = None,
+        *,
+        partitions: int = 4,
+        scenario: str = "constant_regime",
+        seed: int = 1517,
+    ) -> BatchSettlementParityReport:
+        """Assert partitioned window settlement is bit-exact equal to direct settle.
+
+        Covers the operational ``分批结算 vs 直算`` requirement, including the
+        high-temperature-offset and constant-C/N edge regimes when the caller
+        supplies those records.
+        """
+        if partitions < 1:
+            raise ValueError("partitions must be >= 1")
+        base = tuple(records) if records is not None else build_synthetic_digester_feed(24, seed=seed)
+        cutoff = max((r.event_ts_s for r in base), default=1_700_000_000.0)
+        policy = SlurrySlicePolicy(causal_cutoff_ts_s=cutoff, shard_count=self._shard_count)
+        bundle = SlurryFeedSliceService(policy).slice_records(base, policy=policy)
+        ordered = sorted(bundle.valid_records, key=lambda r: r.canonical_key)
+
+        boundaries = [round(len(ordered) * i / partitions) for i in range(partitions + 1)]
+        window_parts = tuple(ordered[boundaries[i] : boundaries[i + 1]] for i in range(partitions))
+        window_parts = tuple(part for part in window_parts if part)
+        effective_partitions = len(window_parts)
+
+        direct_digests, _ = self._canonical_window_settlement(ordered, None)
+        partitioned_digests, accounts = self._canonical_window_settlement(ordered, window_parts)
+        all_equal = direct_digests == partitioned_digests
+        return BatchSettlementParityReport(
+            scenario=scenario,
+            record_count=len(ordered),
+            partitions=effective_partitions,
+            direct_feature_checksum=direct_digests[0],
+            partitioned_feature_checksum=partitioned_digests[0],
+            direct_reduction_digest=direct_digests[1],
+            partitioned_reduction_digest=partitioned_digests[1],
+            direct_weights_digest=direct_digests[2],
+            partitioned_weights_digest=partitioned_digests[2],
+            direct_prediction_checksum=direct_digests[3],
+            partitioned_prediction_checksum=partitioned_digests[3],
+            all_equal=all_equal,
+            partition_accounts=accounts,
+        )
+
+    def _check_ledger_and_rollback(
+        self, base_feed: Sequence[SlurryFeedRecord], reducer: TankShardReduceService
+    ) -> FaultReplayCheck:
         db = DigesterCkptDbService(":memory:")
         norm_svc, step_svc, drift_svc = BiogasYieldNormService(), MethanogenStepService(), AcidosisDriftGateService()
         try:

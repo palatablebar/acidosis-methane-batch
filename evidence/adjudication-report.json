@@ -1,0 +1,347 @@
+{
+  "all_passed": true,
+  "caps": {
+    "p95_batch_latency_ms": 500.0,
+    "peak_memory_mib": 256.0
+  },
+  "checks": [
+    {
+      "detail": "酸化罐 bay-west/tank-02 的 6 条记录被隔离；正式权重摘要与去酸化直算一致（3b4627b81cd7c9c7…），HTTP 提交通道同构；关闭路由的对照运行复现污染摘要。",
+      "evidence": {
+        "acid_records": 6,
+        "acid_tank": "bay-west/tank-02",
+        "channel_pattern_cross_pipeline_equal": true,
+        "default_routing": {
+          "acid_quarantine_routing": true,
+          "audit_record_count": 36,
+          "epoch": 1,
+          "excluded_record_count": 6,
+          "formal_feature_checksum": "67e851d9c12fda3df31e2713187addc37ae9a9cc6afaabbf2e8151219c8a4abd",
+          "formal_record_count": 30,
+          "formal_reduction_digest": "89c71ce77c6a800a9a25564dd61c1d466225fef9b6426a633459eb4e83fe4ae3",
+          "formal_weights_digest": "3b4627b81cd7c9c7722ed8a709c840e4257c455f2415cb9918e924eda4d11759",
+          "healthy_tank_count": 5,
+          "ledger_generation": 1,
+          "min_formal_samples": 1,
+          "mode": "quarantined_continue",
+          "quarantine_reasons": {
+            "bay-west/tank-02": "vfa_acidosis_threshold"
+          },
+          "quarantined_tanks": [
+            "bay-west/tank-02"
+          ],
+          "ruling": "酸化罐已隔离：正式权重仅由健康罐样本结算，罐区不停机、发电调度不中断",
+          "step_sample_count": 30
+        },
+        "direct_filtered_weights_digest": "3b4627b81cd7c9c7722ed8a709c840e4257c455f2415cb9918e924eda4d11759",
+        "feed_records": 36,
+        "http_status": 200,
+        "naive_contaminated_weights_digest": "1ec398bd36a5622cb57d2c3bf79dd698e03b8e77f715985a09c533320ad65e19",
+        "routed_weights_digest": "3b4627b81cd7c9c7722ed8a709c840e4257c455f2415cb9918e924eda4d11759",
+        "seed": 1517
+      },
+      "name": "acid_tank_quarantine_keeps_formal_weights_clean",
+      "passed": true,
+      "ruling": "QUARANTINE_ACID_TANKS_CONTINUE_HEALTHY_SETTLEMENT"
+    },
+    {
+      "detail": "分级裁定生效：健康样本不足时冻结权重防抖动（摘要不变）；样本充足时隔离酸化罐并以健康罐直算等价续算；全罐酸化时冻结于上一稳定代且/healthz 与调度状态仍可用，避免整区扣停。",
+      "evidence": {
+        "all_quarantined_mode": "all_quarantined_hold",
+        "continue_matches_healthy_direct": true,
+        "continue_mode": "quarantined_continue",
+        "service_still_healthy_during_hold": true,
+        "thin_hold_mode": "thin_sample_hold",
+        "thin_weights_frozen": true
+      },
+      "name": "tiered_sample_sufficiency_policy_avoids_jitter_and_zone_shutdown",
+      "passed": true,
+      "ruling": "TIERED_ROUTING_CONTINUE_OR_FREEZE_NEVER_SHUT_DOWN_ZONE"
+    },
+    {
+      "detail": "恒定工况、+1e6 罐温大偏移、碳氮比恒定三种情形下，四分区规范分批结算的feature/reduction/weights/prediction 摘要均与直算逐位一致；窗口通道与单次直提交通道权重摘要一致；旧的逐批独立拟合校准确实彼此漂移（根因留证）。",
+      "evidence": {
+        "global_offset_calibration": {
+          "medians": [
+            "9.025200000000",
+            "20.286500000000",
+            "1000037.749500000000",
+            "0.245950000000"
+          ],
+          "scales": [
+            "1.303589753495",
+            "2.504809270101",
+            "0.930590737113",
+            "0.038192102150"
+          ]
+        },
+        "naive_independent_batch_calibrations_diverge": true,
+        "naive_offset_half_calibrations": [
+          {
+            "constant_mask": [
+              false,
+              false,
+              false,
+              false
+            ],
+            "medians": [
+              "8.544700000000",
+              "18.629700000000",
+              "1000037.481650000000",
+              "0.247550000000"
+            ],
+            "scales": [
+              "1.232798043409",
+              "2.528138953855",
+              "0.937590244101",
+              "0.038663818142"
+            ]
+          },
+          {
+            "constant_mask": [
+              false,
+              false,
+              false,
+              false
+            ],
+            "medians": [
+              "9.265600000000",
+              "21.388100000000",
+              "1000038.662500000000",
+              "0.243200000000"
+            ],
+            "scales": [
+              "1.313291828447",
+              "2.356580891001",
+              "0.889642014614",
+              "0.037345437026"
+            ]
+          }
+        ],
+        "pipeline_window_vs_direct": "all digests equal",
+        "regimes": {
+          "constant_cn_ratio": {
+            "feature_checksum_equal": true,
+            "partitions": 4,
+            "prediction_checksum_equal": true,
+            "record_count": 24,
+            "reduction_digest_equal": true,
+            "weights_digest_equal": true
+          },
+          "constant_regime": {
+            "feature_checksum_equal": true,
+            "partitions": 4,
+            "prediction_checksum_equal": true,
+            "record_count": 24,
+            "reduction_digest_equal": true,
+            "weights_digest_equal": true
+          },
+          "large_temperature_offset_1e6": {
+            "feature_checksum_equal": true,
+            "partitions": 4,
+            "prediction_checksum_equal": true,
+            "record_count": 24,
+            "reduction_digest_equal": true,
+            "weights_digest_equal": true
+          }
+        }
+      },
+      "name": "partitioned_batch_settlement_equals_direct_under_constant_conditions",
+      "passed": true,
+      "ruling": "BATCH_SETTLEMENT_BIT_EXACT_EQUIVALENCE_TO_DIRECT"
+    },
+    {
+      "detail": "回滚到 gen1 后 epoch 递增、权重/校准/漂移基线等价恢复；回滚后重提不再触发代际栅栏错误，台账代际与模块标签一致；WAL 文件重开水合一致，且回滚-重算轨迹与无回滚顺序结算的权重摘要逐位相同。",
+      "evidence": {
+        "post_rollback_commit_generation": 3,
+        "post_rollback_step_generation": 3,
+        "reopened_journal_mode": "wal",
+        "rollback_new_epoch": 2,
+        "rollback_recommit_matches_no_rollback_trajectory": true,
+        "rolled_back_generations": [
+          2
+        ],
+        "w1_generation1_digest": "241ffec4e424574b6d7fd27450e1c798f9187a65976556ad7e5c49070cbced61",
+        "w2_original_generation2_digest": "7da64856614d6ebbf16d11dc150a3c9c7981500611a3264f2a12a303c5d793f4"
+      },
+      "name": "rollback_reconciliation_is_equivalent_and_fence_consistent",
+      "passed": true,
+      "ruling": "ROLLBACK_RECONCILIATION_EQUIVALENT"
+    },
+    {
+      "detail": "六模式 parity 全部一致（mismatches=[]）；故障重放 5/5 项全部通过。",
+      "evidence": {
+        "fault_replay": {
+          "all_passed": true,
+          "checks": [
+            {
+              "detail": "modes=6, mismatches=[]",
+              "name": "six_mode_parity",
+              "passed": true
+            },
+            {
+              "detail": "checksum_equal=True",
+              "name": "high_offset_shift_invariance",
+              "passed": true
+            },
+            {
+              "detail": "sum=1.000000000000",
+              "name": "extreme_score_weighting_stability",
+              "passed": true
+            },
+            {
+              "detail": "retracted=3, digest_equal=True",
+              "name": "late_tank_retraction_exact_parity",
+              "passed": true
+            },
+            {
+              "detail": "epoch=2, rolled_back=[2]",
+              "name": "ledger_idempotency_and_rollback_fencing",
+              "passed": true
+            }
+          ],
+          "passed_count": 5,
+          "total_count": 5
+        },
+        "six_mode_parity": {
+          "all_equal": true,
+          "mismatches": [],
+          "modes": [
+            {
+              "feature_checksum": "3329a87a502bf3cca1d6e27d06873def77e4ace7887defa61127e12eb354aae9",
+              "mode": "single",
+              "prediction_checksum": "53cb2404c7e22b5808b39f923ecccc4cabe8b96883c131fd002684f2a6ed8909",
+              "reduction_digest": "84a42566a879410d5298fe7758497ff5e255015e5fd61861c9bf74162d9e069a",
+              "valid_count": 24,
+              "weights_digest": "da1a3c89cda75d4101255b11a5fbcd8ca9120b0aac8b8ea9581a77713b784ed9"
+            },
+            {
+              "feature_checksum": "3329a87a502bf3cca1d6e27d06873def77e4ace7887defa61127e12eb354aae9",
+              "mode": "micro",
+              "prediction_checksum": "53cb2404c7e22b5808b39f923ecccc4cabe8b96883c131fd002684f2a6ed8909",
+              "reduction_digest": "84a42566a879410d5298fe7758497ff5e255015e5fd61861c9bf74162d9e069a",
+              "valid_count": 24,
+              "weights_digest": "da1a3c89cda75d4101255b11a5fbcd8ca9120b0aac8b8ea9581a77713b784ed9"
+            },
+            {
+              "feature_checksum": "3329a87a502bf3cca1d6e27d06873def77e4ace7887defa61127e12eb354aae9",
+              "mode": "full",
+              "prediction_checksum": "53cb2404c7e22b5808b39f923ecccc4cabe8b96883c131fd002684f2a6ed8909",
+              "reduction_digest": "84a42566a879410d5298fe7758497ff5e255015e5fd61861c9bf74162d9e069a",
+              "valid_count": 24,
+              "weights_digest": "da1a3c89cda75d4101255b11a5fbcd8ca9120b0aac8b8ea9581a77713b784ed9"
+            },
+            {
+              "feature_checksum": "3329a87a502bf3cca1d6e27d06873def77e4ace7887defa61127e12eb354aae9",
+              "mode": "shuffled",
+              "prediction_checksum": "53cb2404c7e22b5808b39f923ecccc4cabe8b96883c131fd002684f2a6ed8909",
+              "reduction_digest": "84a42566a879410d5298fe7758497ff5e255015e5fd61861c9bf74162d9e069a",
+              "valid_count": 24,
+              "weights_digest": "da1a3c89cda75d4101255b11a5fbcd8ca9120b0aac8b8ea9581a77713b784ed9"
+            },
+            {
+              "feature_checksum": "3329a87a502bf3cca1d6e27d06873def77e4ace7887defa61127e12eb354aae9",
+              "mode": "sharded",
+              "prediction_checksum": "53cb2404c7e22b5808b39f923ecccc4cabe8b96883c131fd002684f2a6ed8909",
+              "reduction_digest": "84a42566a879410d5298fe7758497ff5e255015e5fd61861c9bf74162d9e069a",
+              "valid_count": 24,
+              "weights_digest": "da1a3c89cda75d4101255b11a5fbcd8ca9120b0aac8b8ea9581a77713b784ed9"
+            },
+            {
+              "feature_checksum": "3329a87a502bf3cca1d6e27d06873def77e4ace7887defa61127e12eb354aae9",
+              "mode": "padded",
+              "prediction_checksum": "53cb2404c7e22b5808b39f923ecccc4cabe8b96883c131fd002684f2a6ed8909",
+              "reduction_digest": "84a42566a879410d5298fe7758497ff5e255015e5fd61861c9bf74162d9e069a",
+              "valid_count": 24,
+              "weights_digest": "da1a3c89cda75d4101255b11a5fbcd8ca9120b0aac8b8ea9581a77713b784ed9"
+            }
+          ],
+          "reference_mode": "single"
+        }
+      },
+      "name": "six_mode_parity_and_fault_replay_remain_green",
+      "passed": true,
+      "ruling": "EXISTING_INVARIANT_SUITE_GREEN"
+    },
+    {
+      "detail": "满载 2400 条 / 12 个罐区分批：P95 单批延迟 46.09ms（上限 500ms），进程峰值 RSS 26.9MiB / tracemalloc 0.91MiB（上限 256MiB），均未突破。",
+      "evidence": {
+        "batches": 12,
+        "chunk_size": 200,
+        "items": 2400,
+        "kit_benchmark": {
+          "batches": 12,
+          "items": 2400,
+          "linear_memory_ok": true,
+          "memory_growth_ratio": 1.983,
+          "p95_batch_latency_ms": 25.487,
+          "peak_memory_kib": 464.98,
+          "scaled_2x_peak_memory_kib": 922.19,
+          "throughput_items_per_s": 8726.15,
+          "total_elapsed_ms": 275.035
+        },
+        "latency_cap_ms": 500.0,
+        "latency_margin_ratio": 10.85,
+        "memory_cap_mib": 256.0,
+        "memory_margin_ratio": 9.51,
+        "pipeline_p95_batch_latency_ms": 46.0936,
+        "pipeline_total_elapsed_ms": 411.104,
+        "process_rss_peak_mib": 26.93,
+        "tracemalloc_peak_mib": 0.914
+      },
+      "name": "full_load_batch_settlement_respects_latency_and_memory_caps",
+      "passed": true,
+      "ruling": "PERFORMANCE_AND_MEMORY_CAPS_NOT_BREACHED"
+    }
+  ],
+  "generated_at_s": 1797037592.7652178,
+  "metrics": {
+    "checks_passed": 6,
+    "checks_total": 6
+  },
+  "passed_count": 6,
+  "ruling": {
+    "channel": "POST /api/v1/digesters/commit (DigesterMethanePipeline.commit_batch)",
+    "incident": "feed_overload_acidosis_causes_biogas_collapse",
+    "invariants": [
+      "acid_quarantine_does_not_enter_formal_weights",
+      "rollback_then_recommit_is_fence_consistent_and_numeric_equivalent",
+      "partitioned_batch_settlement_equals_direct_for_constant_regime",
+      "full_load_p95_latency_and_peak_memory_within_caps"
+    ],
+    "planes": {
+      "audit_monitoring_plane": "all valid records -> global calibration -> envelope -> drift gate",
+      "formal_model_plane": "gate-clean healthy records -> calibration -> gradients -> clipped decay step -> weights"
+    },
+    "policy_tiers": [
+      {
+        "action": "全量罐区正常结算",
+        "formal_update": true,
+        "mode": "nominal"
+      },
+      {
+        "action": "隔离酸化罐，仅以健康罐续算正式权重；罐区不停机、调度不中断",
+        "condition": "gate flags >=1 acid/robust-outlier tank and healthy records >= min_formal_samples",
+        "formal_update": true,
+        "mode": "quarantined_continue"
+      },
+      {
+        "action": "冻结正式权重抑制小样本抖动，监测/漂移基线/告警继续",
+        "condition": "healthy record count < min_formal_samples",
+        "formal_update": false,
+        "mode": "thin_sample_hold"
+      },
+      {
+        "action": "正式模型冻结于上一稳定代，调度继续使用末次稳定权重并升级告警（不做整区扣停）",
+        "condition": "every tank is quarantined",
+        "formal_update": false,
+        "mode": "all_quarantined_hold"
+      }
+    ],
+    "primary_decision": "QUARANTINE_ACID_TANKS_CONTINUE_HEALTHY_SETTLEMENT"
+  },
+  "seed": 1517,
+  "title": "消化罐酸化过载 · 正式模型防污染与分批等价系统裁定",
+  "total_count": 6,
+  "verdict": "RULED_PASS"
+}

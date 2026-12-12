@@ -8,6 +8,7 @@ import os
 import sys
 from typing import Sequence
 
+from .adjudication import DEFAULT_BATCHES, DEFAULT_ITEMS, run_adjudication, render_markdown
 from .http_api import create_http_server
 from .methane_parity_kit import MethaneParityKitService, build_synthetic_digester_feed
 from .pipeline import DigesterMethanePipeline, load_default_config
@@ -31,6 +32,20 @@ def build_parser() -> argparse.ArgumentParser:
     bench_cmd.add_argument("--batches", type=int, default=8, help="Batch count")
 
     sub.add_parser("fault-replay", help="Run six-mode parity and rollback fault-injection suite")
+
+    adjudicate_cmd = sub.add_parser(
+        "adjudicate",
+        help="Systematically adjudicate acid routing, batch/direct equivalence, rollback reconciliation, and caps",
+    )
+    adjudicate_cmd.add_argument("--seed", type=int, default=1517, help="Deterministic scenario seed")
+    adjudicate_cmd.add_argument("--items", type=int, default=DEFAULT_ITEMS, help="Full-load telemetry item count")
+    adjudicate_cmd.add_argument("--batches", type=int, default=DEFAULT_BATCHES, help="Full-load settlement batch count")
+    adjudicate_cmd.add_argument("--latency-cap-ms", type=float, default=500.0, help="P95 per-batch latency ceiling (ms)")
+    adjudicate_cmd.add_argument("--memory-cap-mib", type=float, default=256.0, help="Peak memory ceiling (MiB RSS)")
+    adjudicate_cmd.add_argument("--out", default=None, help="Write the JSON evidence report to this path")
+    adjudicate_cmd.add_argument(
+        "--markdown-out", default=None, help="Write the Chinese markdown adjudication memo to this path"
+    )
 
     serve_cmd = sub.add_parser("serve", help="Start the stdlib HTTP API server")
     serve_cmd.add_argument("--host", default="127.0.0.1", help="Bind host address")
@@ -97,6 +112,40 @@ def run_fault_replay() -> tuple[int, dict[str, object]]:
     return (0 if report.all_passed else 1), report.to_dict()
 
 
+def run_adjudicate(
+    *,
+    seed: int = 1517,
+    items: int = DEFAULT_ITEMS,
+    batches: int = DEFAULT_BATCHES,
+    latency_cap_ms: float = 500.0,
+    memory_cap_mib: float = 256.0,
+    out: str | None = None,
+    markdown_out: str | None = None,
+) -> tuple[int, dict[str, object]]:
+    """Run the systematic incident adjudication and optionally persist evidence."""
+    report = run_adjudication(
+        seed=seed,
+        items=items,
+        batches=batches,
+        latency_cap_ms=latency_cap_ms,
+        memory_cap_mib=memory_cap_mib,
+    )
+    payload = report.to_dict()
+    if out:
+        from pathlib import Path
+
+        out_path = Path(out)
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        out_path.write_text(json.dumps(payload, indent=2, ensure_ascii=False, sort_keys=True), encoding="utf-8")
+    if markdown_out:
+        from pathlib import Path
+
+        md_path = Path(markdown_out)
+        md_path.parent.mkdir(parents=True, exist_ok=True)
+        md_path.write_text(render_markdown(report), encoding="utf-8")
+    return (0 if report.all_passed else 1), payload
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     """CLI entry point returning POSIX exit status."""
     parser = build_parser()
@@ -115,6 +164,19 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.command == "fault-replay":
         code, result = run_fault_replay()
         print(json.dumps(result, indent=2, sort_keys=True))
+        return code
+
+    if args.command == "adjudicate":
+        code, result = run_adjudicate(
+            seed=args.seed,
+            items=args.items,
+            batches=args.batches,
+            latency_cap_ms=args.latency_cap_ms,
+            memory_cap_mib=args.memory_cap_mib,
+            out=args.out,
+            markdown_out=args.markdown_out,
+        )
+        print(json.dumps(result, indent=2, sort_keys=True, ensure_ascii=False))
         return code
 
     if args.command == "serve":

@@ -19,8 +19,21 @@ Run the built-in CLI workflows:
 PYTHONPATH=src python3 -m digester_methane_batch demo --count 24 --seed 1517
 PYTHONPATH=src python3 -m digester_methane_batch bench --items 240 --batches 8
 PYTHONPATH=src python3 -m digester_methane_batch fault-replay
+PYTHONPATH=src python3 -m digester_methane_batch adjudicate --seed 1517 --items 2400 --batches 12 \
+  --out evidence/adjudication-report.json
 PYTHONPATH=src python3 -m digester_methane_batch serve --host 127.0.0.1 --port 8000
 ```
+
+The `adjudicate` command is the systematic incident ruling for acidosis-overload
+events: it verifies through the real commit/HTTP channel that gate-quarantined
+tanks never enter the formal weights (the routed digest equals a direct
+settlement on gate-clean records), that partitioned batch settlement is
+bit-exact equal to direct settlement under steady / large-temperature-offset /
+constant-CN regimes, that rollback-then-recommit reconciliation stays
+fence-consistent and numerically equivalent (including WAL reopen), and that
+full-load P95 latency and peak-memory caps hold. It exits non-zero if any
+evidence check fails. The full ruling and reproduced figures are in
+[`docs/ADJUDICATION.md`](docs/ADJUDICATION.md).
 
 ## Architecture & Domain Modules
 
@@ -34,7 +47,17 @@ The package under `src/digester_methane_batch/` is organized into seven physical
 - `digester_ckpt_db`: Persists generation checkpoints, batch commits, and tank retractions in SQLite WAL mode using `BEGIN IMMEDIATE` optimistic generation concurrency, idempotent `batch_key` replay detection, and atomic rollback epoch increments.
 - `methane_parity_kit`: Verifies six-mode parity (`single`, `micro`, `full`, `shuffled`, `sharded`, `padded`), executes multi-module rollback fault replays, and benchmarks throughput, P95 latency, and bounded `tracemalloc` peak memory.
 
-Top-level orchestration lives in `pipeline.py`, `http_api.py`, and `cli.py`.
+Top-level orchestration lives in `pipeline.py`, `http_api.py`, `cli.py`, and the
+`adjudication.py` evidence harness. `DigesterMethanePipeline.commit_batch`
+runs an audit/monitoring plane over every valid record (complete envelope and
+drift gate, preserving late retraction reconciliation) and a formal modeling
+plane that fits calibration and applies the gradient step only to tanks the
+acidosis gate did not quarantine; its `settlement_routing` response block
+reports the tiered ruling (`nominal`, `quarantined_continue`,
+`thin_sample_hold`, `all_quarantined_hold`, `routing_disabled`).
+`settle_batch_window` settles a multi-batch constant-regime window with one
+global calibration and one canonical step, giving batch-vs-direct bit-exact
+equivalence.
 
 ## HTTP API & Configuration
 

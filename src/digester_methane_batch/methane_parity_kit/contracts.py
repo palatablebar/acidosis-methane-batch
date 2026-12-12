@@ -93,3 +93,45 @@ class BenchmarkReport:
             "memory_growth_ratio": round(self.memory_growth_ratio, 3),
             "linear_memory_ok": self.linear_memory_ok,
         }
+
+
+@dataclass(frozen=True)
+class BatchSettlementParityReport:
+    """Direct-vs-partitioned window settlement equivalence evidence.
+
+    Both sides fit ONE global calibration over the whole window and apply one
+    canonical gradient step; the partitioned side only stages/reduces the same
+    canonical records in separate batch groups. Equality of all four digests is
+    the ``分批结果须与直算等价`` guarantee for constant operating conditions.
+    """
+
+    scenario: str
+    record_count: int
+    partitions: int
+    direct_feature_checksum: str
+    partitioned_feature_checksum: str
+    direct_reduction_digest: str
+    partitioned_reduction_digest: str
+    direct_weights_digest: str
+    partitioned_weights_digest: str
+    direct_prediction_checksum: str
+    partitioned_prediction_checksum: str
+    all_equal: bool
+    partition_accounts: tuple[dict[str, Any], ...]
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "scenario": self.scenario,
+            "record_count": self.record_count,
+            "partitions": self.partitions,
+            "direct_feature_checksum": self.direct_feature_checksum,
+            "partitioned_feature_checksum": self.partitioned_feature_checksum,
+            "direct_reduction_digest": self.direct_reduction_digest,
+            "partitioned_reduction_digest": self.partitioned_reduction_digest,
+            "direct_weights_digest": self.direct_weights_digest,
+            "partitioned_weights_digest": self.partitioned_weights_digest,
+            "direct_prediction_checksum": self.direct_prediction_checksum,
+            "partitioned_prediction_checksum": self.partitioned_prediction_checksum,
+            "all_equal": self.all_equal,
+            "partition_accounts": [dict(account) for account in self.partition_accounts],
+        }

@@ -132,6 +132,21 @@ class DigesterCkptDbService:
         with self._lock:
             return self._get_meta("active_epoch")
 
+    def next_generation(self) -> int:
+        """Return the generation id the next ``commit_generation`` will allocate.
+
+        The ledger allocates ``MAX(generation)+1`` (rolled-back generations keep
+        their primary-key rows), so callers that stage module state before the
+        commit must use this peek instead of ``head_generation + 1``; otherwise a
+        commit following a rollback would label its staged step with a generation
+        that disagrees with the persisted row and trip the downstream fence.
+        """
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT COALESCE(MAX(generation), 0) AS max_g FROM digester_generations"
+            ).fetchone()
+            return int(row["max_g"]) + 1
+
     def commit_generation(
         self, *, batch_key: str, payload_hash: str, expected_generation: int, record_count: int,
         weights_state: dict[str, Any], norm_state: dict[str, Any], drift_state: dict[str, Any],

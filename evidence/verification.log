@@ -1,0 +1,33 @@
+=== digester_methane_batch 最终验证记录 (2026-12-12T01:06:28Z) ===
+
+### python: Python 3.11.2 | cwd: /workspace
+
+### 1) unittest discover (tests/test_*.py)
+.....................................................................
+----------------------------------------------------------------------
+Ran 69 tests in 1.014s
+
+OK
+
+### 2) pytest -q
+.....................................................................    [100%]
+69 passed in 1.14s
+
+### 3) fault-replay
+all_passed= True 5 / 5
+ - six_mode_parity True
+ - high_offset_shift_invariance True
+ - extreme_score_weighting_stability True
+ - late_tank_retraction_exact_parity True
+ - ledger_idempotency_and_rollback_fencing True
+fault-replay exit=0
+
+### 4) adjudicate (default caps; evidence/adjudication-report.json)
+verdict= RULED_PASS 6 / 6
+adjudicate exit=0
+
+### 5) demo regression
+{'batch1_generation': 1, 'batch2_generation': 2, 'mode': 'demo', 'retracted_count': 2, 'rollback_epoch': 2, 'six_mode_parity_all_equal': True}
+
+### 6) bench (240/8)
+p95_ms= 5.598 peak_kib= 97.84 growth_ratio= 1.614 linear_ok= True
